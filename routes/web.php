@@ -357,3 +357,7 @@ Route::get('/privacy-policy', function () {
 Route::get('/delete-account', function () {
     return view('frontend.delete-account');
 })->name('delete.account');
+
+Route::get('/sanjay-privacy-policy', function () {
+    return view('sanjay-jewellers-privacy-policy_html');
+})->name('sanjay-privacy.policy');
