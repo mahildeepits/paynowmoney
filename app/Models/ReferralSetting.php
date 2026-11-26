@@ -9,7 +9,7 @@ class ReferralSetting extends Model
 {
     use HasFactory;
 
-    public const TYPES = ['FD', 'RD'];
+    public const TYPES = ['ACTIVATION', 'LOAN', 'FD', 'RD'];
 
     protected $fillable = [
         'type',

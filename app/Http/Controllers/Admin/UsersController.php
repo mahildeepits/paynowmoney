@@ -171,6 +171,12 @@ class UsersController extends Controller
             $user->user_icon = 'payment-done.png';
             $user->is_paid = 1;
             $user->save();
+
+            // Distribute 6-level activation income
+            $adminSettings = \App\Models\AdminCharge::first();
+            $activationAmount = $adminSettings ? ($adminSettings->activation_fee ?? 2500) : 2500;
+            \App\Helpers\RewardHelper::distributeActivationLevelIncome($user, $activationAmount);
+
             Session::flash('success','Success|User set to paid successfully!');
         }
         return back();

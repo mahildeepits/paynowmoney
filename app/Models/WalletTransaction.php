@@ -126,6 +126,14 @@ class WalletTransaction extends Model
         } else if (strpos($this->keyword, 'self_transfer_level_') === 0) {
             $level = str_replace('self_transfer_level_', '', $this->keyword);
             $transactionText = "Self Transfered Level $level Income";
+        } else if (strpos($this->keyword, 'activation_level_') === 0) {
+            $level = str_replace(['activation_level_', '_income'], '', $this->keyword);
+            $fromText = $this->transferedTo ? " from {$this->transferedTo->name} ({$this->transfered_to})" : ($this->transfered_to ? " from {$this->transfered_to}" : "");
+            $transactionText = "Activation Level $level Income$fromText";
+        } else if (strpos($this->keyword, 'loan_level_') === 0) {
+            $level = str_replace(['loan_level_', '_income'], '', $this->keyword);
+            $fromText = $this->transferedTo ? " from {$this->transferedTo->name} ({$this->transfered_to})" : ($this->transfered_to ? " from {$this->transfered_to}" : "");
+            $transactionText = "Loan Level $level Income$fromText";
         } else if (strpos($this->keyword, 'level_') === 0 && strpos($this->keyword, '_income') !== false) {
             $level = str_replace(['level_', '_income'], '', $this->keyword);
             $transactionText = "Level $level Income";

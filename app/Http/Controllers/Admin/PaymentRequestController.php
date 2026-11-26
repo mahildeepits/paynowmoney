@@ -35,6 +35,10 @@ class PaymentRequestController extends Controller
                 $user->is_paid = 1;
                 $user->user_icon = 'userpaid.png';
                 $user->save();
+
+                // Distribute 6-level activation income
+                $amount = $paymentRequest->amount > 0 ? $paymentRequest->amount : 2500;
+                \App\Helpers\RewardHelper::distributeActivationLevelIncome($user, $amount);
             }
         }
 

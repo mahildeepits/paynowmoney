@@ -114,7 +114,8 @@ class User extends Authenticatable
                               ->orWhere('keyword', 'LIKE', 'level%income')
                               ->orWhere('keyword', 'LIKE', 'rd_level_%')
                               ->orWhere('keyword', 'LIKE', 'fd_level_%')
-                              ->orWhere('keyword', 'LIKE', 'loan_level_%');
+                              ->orWhere('keyword', 'LIKE', 'loan_level_%')
+                              ->orWhere('keyword', 'LIKE', 'activation_level_%');
                         })
                         ->sum('amount');
         
@@ -141,7 +142,9 @@ class User extends Authenticatable
             'totalIncome'   => $balance,
             'directIncome'  => $this->payouts()->whereIn('income_type', ['direct_income', 'direct'])->sum('amount'),
             'teamPerform'   => $this->payouts()->where(function($q) {
-                                   $q->where('income_type', 'level')->orWhere('income_type', 'LIKE', 'level_%');
+                                   $q->where('income_type', 'level')
+                                     ->orWhere('income_type', 'LIKE', 'level_%')
+                                     ->orWhere('income_type', 'LIKE', '%_level_%');
                                })->sum('amount'),
             'autopool'      => $this->payouts()->whereIn('income_type', ['reward', 'autopool'])->sum('amount'), 
             'total'         => $credits,

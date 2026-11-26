@@ -63,35 +63,9 @@ class EmiController extends Controller
             ]);
         }
 
-        // Generate Income for Sponsor
-        if ($user && $user->sponsor_id) {
-            $sponsor = User::where('member_id', $user->sponsor_id)->first();
-            if ($sponsor) {
-                // Count how many EMIs are ALREADY approved for this user (including the current one)
-                $approvedEmisCount = Emi::where('user_id', $user->id)
-                    ->where('status', 'approved')
-                    ->count();
-                
-                $incomeAmount = 0;
-                if ($approvedEmisCount == 1) {
-                    $incomeAmount = 500;
-                } elseif ($approvedEmisCount > 1 && $approvedEmisCount <= 16) {
-                    $incomeAmount = 100;
-                }
-
-                if ($incomeAmount > 0) {
-                    $adminCharge = \App\Models\AdminCharge::first();
-                    // $tds = round(($incomeAmount * ($adminCharge->tds_charges ?? 0)) / 100);
-                    // $admin_charges = round(($incomeAmount * ($adminCharge->admin_charges ?? 0)) / 100);
-                    // $net_amount = $incomeAmount - $tds - $admin_charges;
-                    $net_amount = $incomeAmount;
-                    \App\Helpers\RewardHelper::addWalletIncome($sponsor, $incomeAmount, 'direct');
-                }
-            }
-        }
-
-        // Generate Level Income
-        $this->generateLevelIncome($user);
+        // Distribute 6-level income for Loan EMI based on EMI amount
+        // L1 Sponsor: 10%, L2: 5%, L3: 4%, L4: 3%, L5: 2%, L6: 1%
+        \App\Helpers\RewardHelper::distributeLoanEmiLevelIncome($user, $emi);
         \App\Helpers\RewardHelper::distributeEmiRewards($user);
         // Check for First EMI for Popup
         $approvedEmisCountGlobal = Emi::where('user_id', $user->id)->where('status', 'approved')->count();

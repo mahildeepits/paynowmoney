@@ -510,16 +510,198 @@ class RewardHelper
                 break;
             }
 
-            // Calculate percentage of the EMI amount
-            $incomeAmount = round(($amount * $setting->percentage) / 100, 2);
-            
-            if ($incomeAmount > 0) {
-                // Determine keyword to store in wallet transaction
-                $keyword = strtolower($type) . '_level_' . $setting->level;
-                self::addWalletIncome($sponsor, $incomeAmount, $keyword);
+            // Only active (is_paid == 1) sponsors receive income
+            if ($sponsor->is_paid == 1) {
+                // Calculate percentage of the EMI amount
+                $incomeAmount = round(($amount * $setting->percentage) / 100, 2);
+                
+                if ($incomeAmount > 0) {
+                    // Determine keyword to store in wallet transaction
+                    $keyword = strtolower($type) . '_level_' . $setting->level;
+                    self::addWalletIncome($sponsor, $incomeAmount, $keyword);
+                }
             }
 
             // Move to the next upline
+            $currentSponsorMemberId = $sponsor->sponsor_id;
+        }
+    }
+
+    public static function distributeActivationLevelIncome($user, $amount = 2500)
+    {
+        if (is_numeric($user)) {
+            $user = User::find($user);
+        }
+
+        if (!$user || !$user->sponsor_id) {
+            return;
+        }
+
+        // Idempotency check: Ensure activation level income for this user has not already been distributed
+        $alreadyDistributed = \App\Models\WalletTransaction::where('keyword', 'LIKE', 'activation_level_%')
+            ->where('transaction_id', 'ACT_' . $user->member_id)
+            ->exists();
+
+        if ($alreadyDistributed) {
+            return;
+        }
+
+        // Fallback default percentages:
+        // L1: 12% (300), L2: 4% (100), L3: 3% (75), L4: 2% (50), L5: 2% (50), L6: 1% (25)
+        $defaultPercentages = [
+            1 => 12.0,
+            2 => 4.0,
+            3 => 3.0,
+            4 => 2.0,
+            5 => 2.0,
+            6 => 1.0,
+        ];
+
+        $configuredSettings = \App\Models\ReferralSetting::where('type', 'ACTIVATION')
+            ->orderBy('level', 'asc')
+            ->pluck('percentage', 'level')
+            ->toArray();
+
+        $levelPercentages = !empty($configuredSettings) ? $configuredSettings : $defaultPercentages;
+
+        $currentSponsorMemberId = $user->sponsor_id;
+
+        for ($level = 1; $level <= 6; $level++) {
+            if (!$currentSponsorMemberId) {
+                break;
+            }
+
+            $sponsor = User::where('member_id', $currentSponsorMemberId)->first();
+            if (!$sponsor) {
+                break;
+            }
+
+            $percentage = $levelPercentages[$level] ?? null;
+            if ($percentage !== null && $percentage > 0) {
+                // Only active (is_paid == 1) sponsors receive income
+                if ($sponsor->is_paid == 1) {
+                    $incomeAmount = round(($amount * $percentage) / 100, 2);
+                    if ($incomeAmount > 0) {
+                        $keyword = 'activation_level_' . $level;
+                        $txnId = 'ACT_' . $user->member_id;
+
+                        \App\Models\UserPayout::create([
+                            'user_id' => $sponsor->id,
+                            'income_type' => $keyword,
+                            'amount' => $incomeAmount,
+                            'tds' => 0,
+                            'admin_charges' => 0,
+                            'net_amount' => $incomeAmount,
+                            'transaction_id' => $txnId,
+                            'is_requested' => now(),
+                        ]);
+
+                        \App\Models\WalletTransaction::create([
+                            'user_id' => $sponsor->member_id,
+                            'keyword' => $keyword . '_income',
+                            'transfered_to' => $user->member_id,
+                            'amount' => $incomeAmount,
+                            'net_amount' => $incomeAmount,
+                            'transaction_id' => $txnId,
+                        ]);
+                    }
+                }
+            }
+
+            // Move to next upline
+            $currentSponsorMemberId = $sponsor->sponsor_id;
+        }
+    }
+
+    public static function distributeLoanEmiLevelIncome($user, $emi)
+    {
+        if (is_numeric($user)) {
+            $user = User::find($user);
+        }
+
+        if (!$user || !$user->sponsor_id) {
+            return;
+        }
+
+        $emiId = is_object($emi) ? $emi->id : $emi;
+        $emiAmount = is_object($emi) ? $emi->amount : 0;
+
+        if ($emiAmount <= 0) {
+            return;
+        }
+
+        // Idempotency check: Ensure loan level income for this specific EMI has not already been distributed
+        $alreadyDistributed = \App\Models\WalletTransaction::where('keyword', 'LIKE', 'loan_level_%')
+            ->where('transaction_id', 'EMI_' . $emiId)
+            ->exists();
+
+        if ($alreadyDistributed) {
+            return;
+        }
+
+        // Fallback default percentages:
+        // L1: 10%, L2: 5%, L3: 4%, L4: 3%, L5: 2%, L6: 1%
+        $defaultPercentages = [
+            1 => 10.0,
+            2 => 5.0,
+            3 => 4.0,
+            4 => 3.0,
+            5 => 2.0,
+            6 => 1.0,
+        ];
+
+        $configuredSettings = \App\Models\ReferralSetting::where('type', 'LOAN')
+            ->orderBy('level', 'asc')
+            ->pluck('percentage', 'level')
+            ->toArray();
+
+        $levelPercentages = !empty($configuredSettings) ? $configuredSettings : $defaultPercentages;
+
+        $currentSponsorMemberId = $user->sponsor_id;
+
+        for ($level = 1; $level <= 6; $level++) {
+            if (!$currentSponsorMemberId) {
+                break;
+            }
+
+            $sponsor = User::where('member_id', $currentSponsorMemberId)->first();
+            if (!$sponsor) {
+                break;
+            }
+
+            $percentage = $levelPercentages[$level] ?? null;
+            if ($percentage !== null && $percentage > 0) {
+                // Only active (is_paid == 1) sponsors receive income
+                if ($sponsor->is_paid == 1) {
+                    $incomeAmount = round(($emiAmount * $percentage) / 100, 2);
+                    if ($incomeAmount > 0) {
+                        $keyword = 'loan_level_' . $level;
+                        $txnId = 'EMI_' . $emiId;
+
+                        \App\Models\UserPayout::create([
+                            'user_id' => $sponsor->id,
+                            'income_type' => $keyword,
+                            'amount' => $incomeAmount,
+                            'tds' => 0,
+                            'admin_charges' => 0,
+                            'net_amount' => $incomeAmount,
+                            'transaction_id' => $txnId,
+                            'is_requested' => now(),
+                        ]);
+
+                        \App\Models\WalletTransaction::create([
+                            'user_id' => $sponsor->member_id,
+                            'keyword' => $keyword . '_income',
+                            'transfered_to' => $user->member_id,
+                            'amount' => $incomeAmount,
+                            'net_amount' => $incomeAmount,
+                            'transaction_id' => $txnId,
+                        ]);
+                    }
+                }
+            }
+
+            // Move to next upline
             $currentSponsorMemberId = $sponsor->sponsor_id;
         }
     }

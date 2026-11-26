@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
         // ]);
         $this->call([
             CharityUserSeeder::class,
+            ReferralSettingSeeder::class,
         ]);
     }
 }
