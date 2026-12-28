@@ -26,25 +26,7 @@ class LoanTypeController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'loan_amount' => 'required|numeric|min:0',
-            'emi_amount' => 'required|numeric|min:0',
-            'total_emis' => 'required|integer|min:1',
-            'required_direct_users' => 'required|integer|min:0',
-        ]);
-
-        $payable_amount = $request->emi_amount * $request->total_emis;
-
-        LoanType::create([
-            'name' => $request->name,
-            'loan_amount' => $request->loan_amount,
-            'emi_amount' => $request->emi_amount,
-            'total_emis' => $request->total_emis,
-            'payable_amount' => $payable_amount,
-            'required_direct_users' => $request->required_direct_users,
-            'status' => $request->has('status') ? 1 : 0,
-        ]);
+        LoanType::create($this->loanTypeAttributes($request));
 
         return redirect()->route('admin.loan_types.index')->with('success', 'Loan Type created successfully.');
     }
@@ -56,27 +38,27 @@ class LoanTypeController extends Controller
 
     public function update(Request $request, LoanType $loanType)
     {
-        $request->validate([
+        $loanType->update($this->loanTypeAttributes($request));
+
+        return redirect()->route('admin.loan_types.index')->with('success', 'Loan Type updated successfully.');
+    }
+
+    private function loanTypeAttributes(Request $request): array
+    {
+        $attributes = $request->validate([
             'name' => 'required|string|max:255',
+            'level' => 'required|integer|min:1|max:4294967295',
             'loan_amount' => 'required|numeric|min:0',
             'emi_amount' => 'required|numeric|min:0',
             'total_emis' => 'required|integer|min:1',
-            'required_direct_users' => 'required|integer|min:0',
+            'required_team_users' => 'exclude_if:level,1|required|integer|min:0|max:4294967295',
         ]);
 
-        $payable_amount = $request->emi_amount * $request->total_emis;
+        $attributes['required_team_users'] = $attributes['required_team_users'] ?? null;
+        $attributes['payable_amount'] = $attributes['emi_amount'] * $attributes['total_emis'];
+        $attributes['status'] = $request->has('status') ? 1 : 0;
 
-        $loanType->update([
-            'name' => $request->name,
-            'loan_amount' => $request->loan_amount,
-            'emi_amount' => $request->emi_amount,
-            'total_emis' => $request->total_emis,
-            'payable_amount' => $payable_amount,
-            'required_direct_users' => $request->required_direct_users,
-            'status' => $request->has('status') ? 1 : 0,
-        ]);
-
-        return redirect()->route('admin.loan_types.index')->with('success', 'Loan Type updated successfully.');
+        return $attributes;
     }
 
     public function destroy(LoanType $loanType)

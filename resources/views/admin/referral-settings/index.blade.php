@@ -4,12 +4,43 @@
     <div id="main-wrapper">
         <div class="content-header d-flex justify-content-between align-items-center">
             <h1 class="page-title">Referral and Level Settings</h1>
-            <a href="{{ route('admin.referral-settings.create') }}" class="btn btn-primary">Create / Add New</a>
+            <a href="{{ route('admin.referral-settings.create') }}" class="btn btn-primary">Add loan, FD or RD setting</a>
+        </div>
+        <div class="card mt-3">
+            <div class="card-body">
+                <h2 class="h5">Account activation income</h2>
+                <p>Rates apply to future activation approvals. Wallet credits round to the nearest rupee. Set a rate to 0% to disable that level.</p>
+                @error('activation_percentages')
+                    <p class="text-danger" role="alert">{{ $message }}</p>
+                @enderror
+                <form method="POST" action="{{ route('admin.referral-settings.activation.update') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="row">
+                        @foreach ($activationLevels as $level)
+                            <div class="form-group col-sm-6 col-lg-4">
+                                <label for="activation-level-{{ $level }}">
+                                    {{ $level === 1 ? 'Level 1 · Direct sponsor (%)' : "Level {$level} (%)" }}
+                                </label>
+                                <input type="number" id="activation-level-{{ $level }}" name="activation_percentages[{{ $level }}]"
+                                    class="form-control @error('activation_percentages.' . $level) is-invalid @enderror"
+                                    min="0" max="999999.99" step="0.01" required
+                                    value="{{ old('activation_percentages.' . $level, $activationRates[$level] ?? 0) }}">
+                                @error('activation_percentages.' . $level)
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save activation percentages</button>
+                </form>
+            </div>
         </div>
         <div class="row mt-3">
             <div class="col-lg-12">
                 <div class="card">
                     <div class="card-body">
+                        <h2 class="h5">Loan, FD and RD rates</h2>
                         <div class="row">
                             <div class="col-md-12 table-responsive">
                                 <table class="table table-striped table-bordered static-datatable">

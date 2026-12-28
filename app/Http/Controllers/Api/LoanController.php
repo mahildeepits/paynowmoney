@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\RewardHelper;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Emi;
 use App\Models\LoanType;
+use App\Models\User;
 use App\Models\UserLoan;
 use Illuminate\Support\Facades\Validator;
 
@@ -26,14 +28,17 @@ class LoanController extends Controller
     {
         $user = $request->user();
         
-        // Count direct active users
         $directActiveUsersCount = $user->allChildMembers()->where('is_paid', 1)->count();
+        $loans = LoanType::where('status', 1)->get();
+        $activeTeamCount = $loans->contains(fn (LoanType $loan) => $loan->level > 1)
+            ? $this->countActiveTeam($user)
+            : 0;
 
-        $loans = LoanType::where('status', 1)->get()->map(function ($loan) use ($directActiveUsersCount) {
-            $loan->is_eligible = $directActiveUsersCount >= $loan->required_direct_users;
+        foreach ($loans as $loan) {
+            $loan->is_eligible = $loan->meetsReferralRequirements($directActiveUsersCount, $activeTeamCount);
             $loan->user_directs_count = $directActiveUsersCount;
-            return $loan;
-        });
+            $loan->user_team_count = $loan->level > 1 ? $activeTeamCount : null;
+        }
 
         return response()->json([
             'status' => true,
@@ -67,10 +72,18 @@ class LoanController extends Controller
         $loanType = LoanType::find($request->loan_type_id);
 
         $directActiveUsersCount = $user->allChildMembers()->where('is_paid', 1)->count();
-        if ($directActiveUsersCount < $loanType->required_direct_users) {
+        $activeTeamCount = $loanType->level > 1 && $directActiveUsersCount >= $loanType->required_direct_users
+            ? $this->countActiveTeam($user)
+            : 0;
+
+        if (!$loanType->meetsReferralRequirements($directActiveUsersCount, $activeTeamCount)) {
+            $message = $directActiveUsersCount < $loanType->required_direct_users
+                ? "You need at least {$loanType->required_direct_users} active direct referrals for this loan."
+                : 'You do not meet the active team requirement for this loan.';
+
             return response()->json([
                 'status' => false,
-                'message' => 'You do not meet the direct active users requirement for this loan.'
+                'message' => $message
             ], 400);
         }
 
@@ -98,6 +111,15 @@ class LoanController extends Controller
             'message' => 'Loan requested successfully. Please wait for admin approval.',
             'data' => $userLoan
         ]);
+    }
+
+    private function countActiveTeam(User $user): int
+    {
+        $descendants = RewardHelper::getSponsorDescendantsInfo($user);
+
+        return User::whereIntegerInRaw('id', $descendants['user_ids'])
+            ->where('is_paid', 1)
+            ->count();
     }
 
     public function getMyLoans(Request $request)

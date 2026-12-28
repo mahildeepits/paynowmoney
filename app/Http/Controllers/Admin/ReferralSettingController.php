@@ -14,8 +14,30 @@ class ReferralSettingController extends Controller
      */
     public function index()
     {
-        $settings = ReferralSetting::orderBy('type')->orderBy('level')->get();
-        return view('admin.referral-settings.index', compact('settings'));
+        $settings = ReferralSetting::where('type', '!=', 'ACTIVATION')->orderBy('type')->orderBy('level')->get();
+        $activationLevels = array_keys(ReferralSetting::DEFAULT_ACTIVATION_RATES);
+        $activationRates = ReferralSetting::activationRates();
+
+        return view('admin.referral-settings.index', compact('settings', 'activationLevels', 'activationRates'));
+    }
+
+    public function updateActivation(Request $request)
+    {
+        $levels = array_keys(ReferralSetting::DEFAULT_ACTIVATION_RATES);
+        $rates = $request->validate([
+            'activation_percentages' => ['required', 'array:' . implode(',', $levels), 'size:' . count($levels)],
+            'activation_percentages.*' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
+        ])['activation_percentages'];
+
+        $settings = [];
+        foreach ($levels as $level) {
+            $settings[] = ['type' => 'ACTIVATION', 'level' => $level, 'percentage' => $rates[$level]];
+        }
+
+        ReferralSetting::upsert($settings, ['type', 'level'], ['percentage']);
+
+        return redirect()->route('admin.referral-settings.index')
+            ->with('success', 'Success|Activation income percentages saved.');
     }
 
     /**
@@ -23,7 +45,7 @@ class ReferralSettingController extends Controller
      */
     public function create()
     {
-        $types = ReferralSetting::TYPES;
+        $types = array_diff(ReferralSetting::TYPES, ['ACTIVATION']);
         return view('admin.referral-settings.create', compact('types'));
     }
 

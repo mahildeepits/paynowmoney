@@ -11,9 +11,25 @@ class ReferralSetting extends Model
 
     public const TYPES = ['ACTIVATION', 'LOAN', 'FD', 'RD'];
 
+    public const DEFAULT_ACTIVATION_RATES = [
+        1 => 12.0,
+        2 => 4.0,
+        3 => 3.0,
+        4 => 2.0,
+        5 => 2.0,
+        6 => 1.0,
+    ];
+
     protected $fillable = [
         'type',
         'level',
         'percentage',
     ];
+
+    public static function activationRates(): array
+    {
+        $configured = self::where('type', 'ACTIVATION')->orderBy('level')->pluck('percentage', 'level')->all();
+
+        return $configured ?: self::DEFAULT_ACTIVATION_RATES;
+    }
 }

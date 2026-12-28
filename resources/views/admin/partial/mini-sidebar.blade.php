@@ -76,6 +76,21 @@
             </li>
             
             <li>
+                <a href="{{ route('admin.daily_rd_plans.index') }}">
+                    <i class="menu-icon fa fa-calendar"></i><span>Daily RD Plans</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ route('admin.daily_rd.enrollments') }}">
+                    <i class="menu-icon fa fa-exchange"></i><span>Daily RD Requests</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ route('admin.daily_rd.payments') }}">
+                    <i class="menu-icon fa fa-rupee"></i><span>Daily RD Payments</span>
+                </a>
+            </li>
+            <li>
                 <a href="{{ route('admin.emis.index') }}">
                     <i class="menu-icon fa fa-rupee"></i><span>EMI Payments</span>
                 </a>

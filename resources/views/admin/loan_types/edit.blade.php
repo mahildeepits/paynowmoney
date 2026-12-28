@@ -17,10 +17,7 @@
                                     <label for="name">Loan Name</label>
                                     <input type="text" name="name" class="form-control" value="{{ $loanType->name }}" required>
                                 </div>
-                                <div class="col-md-6 form-group">
-                                    <label for="required_direct_users">Required Active Direct Users</label>
-                                    <input type="number" name="required_direct_users" class="form-control" value="{{ $loanType->required_direct_users }}" required min="0">
-                                </div>
+                                @include('admin.loan_types.referral_requirements')
                                 <div class="col-md-4 form-group">
                                     <label for="loan_amount">Loan Amount (₹)</label>
                                     <input type="number" step="0.01" name="loan_amount" class="form-control" value="{{ $loanType->loan_amount }}" required min="0">

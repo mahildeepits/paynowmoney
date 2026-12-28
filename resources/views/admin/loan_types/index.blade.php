@@ -18,7 +18,9 @@
                                 <tr>
                                     <th>#</th>
                                     <th>Name</th>
+                                    <th>Level</th>
                                     <th>Req. Directs</th>
+                                    <th>Req. Team</th>
                                     <th>Loan Amount</th>
                                     <th>EMI Amount</th>
                                     <th>Total EMIs</th>
@@ -32,7 +34,9 @@
                                     <tr>
                                         <td>{{ $loop->index+1 }}</td>
                                         <td>{{ $loanType->name }}</td>
+                                        <td>{{ $loanType->level }}</td>
                                         <td>{{ $loanType->required_direct_users }}</td>
+                                        <td>{{ $loanType->required_team_users ?? '—' }}</td>
                                         <td>₹{{ number_format($loanType->loan_amount, 2) }}</td>
                                         <td>₹{{ number_format($loanType->emi_amount, 2) }}</td>
                                         <td>{{ $loanType->total_emis }}</td>

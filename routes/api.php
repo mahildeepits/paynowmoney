@@ -73,6 +73,15 @@ Route::group(['middleware' => 'auth:sanctum'], function() {
     Route::post('/rd/emi/pay', [\App\Http\Controllers\Api\RdController::class, 'payEmi']);
     Route::get('/rd/my-rds', [\App\Http\Controllers\Api\RdController::class, 'myRds']);
 
+    Route::prefix('daily-rd')->controller(\App\Http\Controllers\Api\DailyRdController::class)->group(function () {
+        Route::get('plans', 'plans');
+        Route::get('enrollments', 'index');
+        Route::post('enrollments', 'enroll');
+        Route::get('enrollments/{enrollment}', 'show')->whereNumber('enrollment');
+        Route::post('enrollments/{enrollment}/installments/{installment}/pay', 'pay')
+            ->whereNumber(['enrollment', 'installment']);
+    });
+
     // FD Plans
     Route::get('/fd-plans', [\App\Http\Controllers\Api\FdController::class, 'index']);
     Route::get('/fd/check-eligibility', [\App\Http\Controllers\Api\FdController::class, 'checkEligibility']);

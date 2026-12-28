@@ -202,6 +202,8 @@ Route::group(['prefix'=>'admin'], function (){
         Route::resource('level-income', LevelIncomeController::class);
 
         // Referral Settings
+        Route::put('referral-settings/activation', [\App\Http\Controllers\Admin\ReferralSettingController::class, 'updateActivation'])
+            ->name('admin.referral-settings.activation.update');
         Route::resource('referral-settings', \App\Http\Controllers\Admin\ReferralSettingController::class)->names('admin.referral-settings');
 
         // Announcements
@@ -224,6 +226,22 @@ Route::group(['prefix'=>'admin'], function (){
         Route::get('user-rds/{id}/emis', [\App\Http\Controllers\Admin\UserRdController::class, 'emis'])->name('admin.user_rds.emis');
         Route::post('user-rds/emi/{id}/verify', [\App\Http\Controllers\Admin\UserRdController::class, 'verifyEmi'])->name('admin.user_rds.emi.verify');
         Route::post('user-rds/emi/{id}/reject', [\App\Http\Controllers\Admin\UserRdController::class, 'rejectEmi'])->name('admin.user_rds.emi.reject');
+
+        Route::prefix('daily-rd')->group(function () {
+            Route::resource('plans', \App\Http\Controllers\Admin\DailyRdPlanController::class)
+                ->only(['index', 'create', 'store', 'edit', 'update'])->names('admin.daily_rd_plans');
+            Route::post('plans/{plan}/visibility', [\App\Http\Controllers\Admin\DailyRdPlanController::class, 'visibility'])
+                ->name('admin.daily_rd_plans.visibility');
+
+            Route::controller(\App\Http\Controllers\Admin\DailyRdController::class)->name('admin.daily_rd.')->group(function () {
+                Route::get('enrollments', 'index')->name('enrollments');
+                Route::get('enrollments/{enrollment}', 'show')->name('show');
+                Route::post('enrollments/{enrollment}/review', 'review')->name('review');
+                Route::get('payments', 'payments')->name('payments');
+                Route::get('payments/{payment}/proof', 'proof')->name('proof');
+                Route::post('payments/{payment}/review', 'reviewPayment')->name('review_payment');
+            });
+        });
 
         // FD Master
         Route::resource('fds', \App\Http\Controllers\Admin\FdMasterController::class)->names('admin.fds');

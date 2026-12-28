@@ -5,6 +5,7 @@ namespace App\Helpers;
 use App\Models\User;
 use App\Models\Payout;
 use App\Models\Reward;
+use App\Models\ReferralSetting;
 use App\Models\UserPayout;
 use App\Models\AdminCharge;
 use App\Models\LevelPayout;
@@ -546,23 +547,7 @@ class RewardHelper
             return;
         }
 
-        // Fallback default percentages:
-        // L1: 12% (300), L2: 4% (100), L3: 3% (75), L4: 2% (50), L5: 2% (50), L6: 1% (25)
-        $defaultPercentages = [
-            1 => 12.0,
-            2 => 4.0,
-            3 => 3.0,
-            4 => 2.0,
-            5 => 2.0,
-            6 => 1.0,
-        ];
-
-        $configuredSettings = \App\Models\ReferralSetting::where('type', 'ACTIVATION')
-            ->orderBy('level', 'asc')
-            ->pluck('percentage', 'level')
-            ->toArray();
-
-        $levelPercentages = !empty($configuredSettings) ? $configuredSettings : $defaultPercentages;
+        $levelPercentages = ReferralSetting::activationRates();
 
         $currentSponsorMemberId = $user->sponsor_id;
 
