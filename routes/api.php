@@ -91,4 +91,12 @@ Route::group(['middleware' => 'auth:sanctum'], function() {
     Route::get('/fd/check-eligibility', [\App\Http\Controllers\Api\FdController::class, 'checkEligibility']);
     Route::post('/fd/apply', [\App\Http\Controllers\Api\FdController::class, 'apply']);
     Route::get('/fd/my-fds', [\App\Http\Controllers\Api\FdController::class, 'myFds']);
+
+    Route::prefix('mis')->controller(\App\Http\Controllers\Api\MisController::class)->group(function () {
+        Route::get('plans', 'plans');
+        Route::get('applications', 'index');
+        Route::post('applications', 'store');
+        Route::get('applications/{application}/payouts', 'payouts')->whereNumber('application');
+        Route::post('applications/{application}/closure', 'requestClosure')->whereNumber('application');
+    });
 });

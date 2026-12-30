@@ -36,6 +36,58 @@
                 </form>
             </div>
         </div>
+        <div class="card mt-3" id="mis-referral-settings">
+            <div class="card-body">
+                <h2 class="h5">MIS referral income</h2>
+                <p>Commissions use the rates in effect on the scheduled payout date and round down to whole rupees. Set a rate to 0% to disable that level.</p>
+                <p>Current rates by level · {{ implode('% · ', $misRates) }}%</p>
+                @if ($misSchedules->isNotEmpty())
+                    <table class="table table-sm">
+                        <thead><tr><th>Effective from</th><th>Scheduled rates by level</th></tr></thead>
+                        <tbody>
+                            @foreach ($misSchedules as $schedule)
+                                <tr>
+                                    <td>{{ $schedule->effective_on->format('d M Y') }}</td>
+                                    <td>{{ implode('% · ', $schedule->percentages) }}%</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+                @error('mis_percentages')
+                    <p class="text-danger" role="alert">{{ $message }}</p>
+                @enderror
+                <form method="POST" action="{{ route('admin.referral-settings.mis.update') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="row">
+                        @foreach ($misRates as $level => $rate)
+                            <div class="form-group col-sm-6 col-lg-4">
+                                <label for="mis-level-{{ $level }}">
+                                    {{ $level === 1 ? 'Level 1 · Direct sponsor (%)' : "Level {$level} (%)" }}
+                                </label>
+                                <input type="number" id="mis-level-{{ $level }}" name="mis_percentages[{{ $level }}]"
+                                    class="form-control @error('mis_percentages.' . $level) is-invalid @enderror"
+                                    min="0" max="100" step="0.01" required
+                                    value="{{ old('mis_percentages.' . $level, $rate) }}">
+                                @error('mis_percentages.' . $level)
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endforeach
+                        <div class="form-group col-sm-6 col-lg-4">
+                            <label for="mis-effective-on">Effective from</label>
+                            <input type="date" id="mis-effective-on" name="mis_effective_on"
+                                class="form-control @error('mis_effective_on') is-invalid @enderror"
+                                min="{{ today()->addDay()->toDateString() }}" required
+                                value="{{ old('mis_effective_on', today()->addDay()->toDateString()) }}">
+                            @error('mis_effective_on')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Schedule MIS percentages</button>
+                </form>
+            </div>
+        </div>
         <div class="row mt-3">
             <div class="col-lg-12">
                 <div class="card">

@@ -56,6 +56,17 @@
                     <i class="menu-icon fa fa-refresh"></i><span>RD Masters</span>
                 </a>
             </li>
+
+            <li>
+                <a href="{{ route('admin.mis_plans.index') }}">
+                    <i class="menu-icon fa fa-calendar"></i><span>MIS Plans</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ route('admin.mis_applications.index') }}">
+                    <i class="menu-icon fa fa-bank"></i><span>MIS Applications</span>
+                </a>
+            </li>
             
             <li>
                 <a href="{{ route('admin.user_loans.index') }}">

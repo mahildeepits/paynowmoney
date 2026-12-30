@@ -19,6 +19,7 @@ class Kernel extends ConsoleKernel
         // $schedule->command('generate:monthly-coupon')->daily();
         // $schedule->command('make:monthly-emi')->monthlyOn(1, '00:00');
         $schedule->command('rd:emi-reminders')->dailyAt('09:00');
+        $schedule->command('mis:pay-income')->dailyAt('00:10')->withoutOverlapping();
     }
 
     /**

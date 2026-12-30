@@ -196,7 +196,7 @@ class RewardHelper
         return Reward::get();
     }
 
-    public static function addWalletIncome($user, $amount, $type)
+    public static function addWalletIncome($user, $amount, $type, ?string $transactionId = null)
     {
         if ($amount <= 0) return;
         
@@ -208,12 +208,14 @@ class RewardHelper
             'admin_charges' => 0,
             'net_amount' => $amount,
             'is_requested' => now(), // Mark as already moved/available in wallet
+            'transaction_id' => $transactionId,
         ]);
 
-        \App\Models\WalletTransaction::create([
+        return \App\Models\WalletTransaction::create([
             'user_id' => $user->member_id,
             'keyword' => $type . '_income',
             'amount' => $amount,
+            'transaction_id' => $transactionId,
         ]);
     }
 

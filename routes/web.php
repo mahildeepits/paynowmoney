@@ -206,6 +206,8 @@ Route::group(['prefix'=>'admin'], function (){
         // Referral Settings
         Route::put('referral-settings/activation', [\App\Http\Controllers\Admin\ReferralSettingController::class, 'updateActivation'])
             ->name('admin.referral-settings.activation.update');
+        Route::put('referral-settings/mis', [\App\Http\Controllers\Admin\ReferralSettingController::class, 'updateMis'])
+            ->name('admin.referral-settings.mis.update');
         Route::resource('referral-settings', \App\Http\Controllers\Admin\ReferralSettingController::class)->names('admin.referral-settings');
 
         // Announcements
@@ -247,6 +249,18 @@ Route::group(['prefix'=>'admin'], function (){
 
         // FD Master
         Route::resource('fds', \App\Http\Controllers\Admin\FdMasterController::class)->names('admin.fds');
+        Route::resource('mis-plans', \App\Http\Controllers\Admin\MisPlanController::class)
+            ->only(['index', 'create', 'store', 'edit', 'update'])->names('admin.mis_plans');
+        Route::prefix('mis-applications')->controller(\App\Http\Controllers\Admin\MisApplicationController::class)
+            ->name('admin.mis_applications.')->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('{application}', 'show')->whereNumber('application')->name('show');
+                Route::get('{application}/proof', 'proof')->whereNumber('application')->name('proof');
+                Route::post('{application}/review', 'review')->whereNumber('application')->name('review');
+                Route::post('{application}/closure/{closure}/review', 'reviewClosure')
+                    ->whereNumber(['application', 'closure'])->name('review_closure');
+                Route::post('{application}/repayment', 'recordRepayment')->whereNumber('application')->name('record_repayment');
+            });
 
         // User FDs
         Route::get('user-fds', [\App\Http\Controllers\Admin\UserFdController::class, 'index'])->name('admin.user_fds.index');

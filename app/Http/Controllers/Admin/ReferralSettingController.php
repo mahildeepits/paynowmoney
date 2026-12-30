@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MisReferralSchedule;
 use App\Models\ReferralSetting;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,11 +15,14 @@ class ReferralSettingController extends Controller
      */
     public function index()
     {
-        $settings = ReferralSetting::where('type', '!=', 'ACTIVATION')->orderBy('type')->orderBy('level')->get();
+        $settings = ReferralSetting::whereNotIn('type', ['ACTIVATION', 'MIS'])->orderBy('type')->orderBy('level')->get();
         $activationLevels = array_keys(ReferralSetting::DEFAULT_ACTIVATION_RATES);
         $activationRates = ReferralSetting::activationRates();
+        $misRates = MisReferralSchedule::ratesFor(today());
+        $misSchedules = MisReferralSchedule::where('effective_on', '>', today()->toDateString())
+            ->orderBy('effective_on')->get();
 
-        return view('admin.referral-settings.index', compact('settings', 'activationLevels', 'activationRates'));
+        return view('admin.referral-settings.index', compact('settings', 'activationLevels', 'activationRates', 'misRates', 'misSchedules'));
     }
 
     public function updateActivation(Request $request)
@@ -38,6 +42,26 @@ class ReferralSettingController extends Controller
 
         return redirect()->route('admin.referral-settings.index')
             ->with('success', 'Success|Activation income percentages saved.');
+    }
+
+    public function updateMis(Request $request)
+    {
+        $levels = ReferralSetting::MIS_LEVELS;
+        $data = $request->validate([
+            'mis_effective_on' => ['required', 'date_format:Y-m-d', 'after:today'],
+            'mis_percentages' => ['required', 'array:' . implode(',', $levels), 'size:' . count($levels)],
+            'mis_percentages.*' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
+        ]);
+
+        $rates = [];
+        foreach ($levels as $level) {
+            $rates[$level] = $data['mis_percentages'][$level];
+        }
+
+        MisReferralSchedule::updateOrCreate(['effective_on' => $data['mis_effective_on']], ['percentages' => $rates]);
+
+        return redirect()->to(route('admin.referral-settings.index') . '#mis-referral-settings')
+            ->with('success', 'Success|MIS referral percentages scheduled.');
     }
 
     /**
@@ -98,7 +122,7 @@ class ReferralSettingController extends Controller
     public function destroy($id)
     {
         try {
-            $setting = ReferralSetting::findOrFail($id);
+            $setting = ReferralSetting::where('type', '!=', 'MIS')->findOrFail($id);
             $setting->delete();
             return redirect()->route('admin.referral-settings.index')->with('success', 'Success|Referral setting deleted successfully.');
         } catch (\Throwable $th) {

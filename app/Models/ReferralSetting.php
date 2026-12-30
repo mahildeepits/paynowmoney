@@ -10,6 +10,7 @@ class ReferralSetting extends Model
     use HasFactory;
 
     public const TYPES = ['ACTIVATION', 'LOAN', 'FD', 'RD'];
+    public const MIS_LEVELS = [1, 2, 3, 4, 5, 6];
 
     public const DEFAULT_ACTIVATION_RATES = [
         1 => 12.0,

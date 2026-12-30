@@ -10,6 +10,16 @@ class WalletTransaction extends Model
 {
     use HasFactory;
 
+    public const MIS_INCOME_LABELS = [
+        'mis_monthly_income' => 'MIS Monthly Income',
+        'mis_level_1_income' => 'MIS Level 1 Income',
+        'mis_level_2_income' => 'MIS Level 2 Income',
+        'mis_level_3_income' => 'MIS Level 3 Income',
+        'mis_level_4_income' => 'MIS Level 4 Income',
+        'mis_level_5_income' => 'MIS Level 5 Income',
+        'mis_level_6_income' => 'MIS Level 6 Income',
+    ];
+
     protected $fillable = [
         'user_id',
         'keyword',
@@ -55,7 +65,7 @@ class WalletTransaction extends Model
 
     public function getKeywordNames()
     {
-        return $this->keywordNames;
+        return $this->keywordNames + self::MIS_INCOME_LABELS;
     }
 
     public function user(){
@@ -102,6 +112,10 @@ class WalletTransaction extends Model
     }
 
     public function getSlugAttribute() {
+        if (isset(self::MIS_INCOME_LABELS[$this->keyword])) {
+            return self::MIS_INCOME_LABELS[$this->keyword];
+        }
+
         $transactionText = 'N/A';
         // Generate transaction text based on the keyword
         if (isset($this->keywordNames[$this->keyword])) {

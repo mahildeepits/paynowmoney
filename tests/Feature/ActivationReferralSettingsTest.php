@@ -23,6 +23,9 @@ class ActivationReferralSettingsTest extends TestCase
             '2025_02_17_174250_create_wallet_transactions_table',
             '2026_09_18_183447_create_payment_requests_table',
             '2026_09_23_162946_create_referral_settings_table',
+            '2026_12_30_120000_create_mis_plans_and_referral_settings',
+            '2026_12_30_120001_create_mis_applications',
+            '2026_12_30_120002_create_mis_payouts',
         ] as $migration) {
             (require database_path("migrations/{$migration}.php"))->up();
         }
@@ -49,14 +52,14 @@ class ActivationReferralSettingsTest extends TestCase
         $this->actingAs($admin, 'admin')->get($indexUrl)->assertOk()->assertSee('Direct sponsor (%)');
         $this->putJson($updateUrl, ['activation_percentages' => array_replace($rates, [1 => '-1'])])
             ->assertUnprocessable()->assertJsonValidationErrors('activation_percentages.1');
-        $this->assertDatabaseCount('referral_settings', 1);
+        $this->assertSame(1, ReferralSetting::where('type', '!=', 'MIS')->count());
 
         $this->put($updateUrl, ['activation_percentages' => array_replace($rates, [1 => 11])])
             ->assertRedirect($indexUrl)->assertSessionHasNoErrors();
         $this->put($updateUrl, ['activation_percentages' => $rates])
             ->assertRedirect($indexUrl)->assertSessionHasNoErrors();
         $this->get($indexUrl)->assertOk()->assertSee('activation_percentages[1]')->assertSee('10.5');
-        $this->assertDatabaseCount('referral_settings', 7);
+        $this->assertSame(7, ReferralSetting::where('type', '!=', 'MIS')->count());
         $this->assertDatabaseHas('referral_settings', ['type' => 'RD', 'level' => 1, 'percentage' => 3]);
 
         $payment = PaymentRequest::create(['user_id' => $customer->member_id, 'amount' => 2500]);

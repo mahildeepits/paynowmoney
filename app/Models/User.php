@@ -113,7 +113,8 @@ class User extends Authenticatable
                                 'reward_income',
                                 'charity_income',
                                 'pin_transfer',
-                            ])->orWhere('keyword', 'LIKE', 'self_transfer_level%')
+                            ])->orWhereIn('keyword', array_keys(WalletTransaction::MIS_INCOME_LABELS))
+                              ->orWhere('keyword', 'LIKE', 'self_transfer_level%')
                               ->orWhere('keyword', 'LIKE', 'level%income')
                               ->orWhere('keyword', 'LIKE', 'rd_level_%')
                               ->orWhere('keyword', 'LIKE', 'fd_level_%')

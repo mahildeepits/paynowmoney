@@ -47,6 +47,10 @@ class UserPayout extends Model
 
     public function getIncomeNameAttribute() {
         $incomeType = $this->income_type;
+        if (isset(WalletTransaction::MIS_INCOME_LABELS[$incomeType . '_income'])) {
+            return WalletTransaction::MIS_INCOME_LABELS[$incomeType . '_income'];
+        }
+
         if (in_array($incomeType, ['direct', 'direct_income'])) { return "Direct Income"; } 
         else if (in_array($incomeType, ['pair_income', 'pair'])) { return "Pair Matching Income"; } 
         else if (in_array($incomeType, ['reward_income', 'reward'])) { return "Reward Income"; } 
