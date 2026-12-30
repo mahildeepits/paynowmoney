@@ -24,7 +24,7 @@
                         <thead>
                             <tr>
                                 <th>Request</th><th>Member</th><th>Requested</th><th>Admin Charge</th>
-                                <th>TDS</th><th>Net Payout</th><th>Status</th><th>Details</th>
+                                <th>TDS</th><th>Net Payout</th><th>Method</th><th>Status</th><th>Details</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -36,28 +36,34 @@
                                     <td>₹{{ number_format($payout->admin_charges) }}</td>
                                     <td>₹{{ number_format($payout->tds) }}</td>
                                     <td>₹{{ number_format($payout->net_amount) }}</td>
+                                    <td>{{ $payout->withdrawal_upi_id !== null ? 'UPI' : 'Bank Account' }}</td>
                                     <td>{{ ucfirst($payout->status ?? 'Unknown') }}</td>
                                     <td>
                                         @if ($payout->status === 'pending')
                                             @php
-                                                $bank = $payout->withdrawal_bank ?? $payout->user?->bank_details?->only(
+                                                $upi = $payout->withdrawal_upi_id;
+                                                $bank = $upi === null ? ($payout->withdrawal_bank ?? $payout->user?->bank_details?->only(
                                                     ['bank_name', 'account_holder_name', 'account_number', 'ifsc_code']
-                                                );
+                                                )) : null;
                                             @endphp
                                             <details>
                                                 <summary>Review request</summary>
-                                                @if (!empty($bank['account_number']) && !empty($bank['ifsc_code']))
+                                                @if ($upi !== null)
+                                                    <p class="mt-2">UPI ID {{ $upi }}</p>
+                                                @elseif (!empty($bank['account_number']) && !empty($bank['ifsc_code']))
                                                     <p class="mt-2">{{ $bank['bank_name'] }}<br>{{ $bank['account_holder_name'] }}<br>
                                                         Account {{ $bank['account_number'] }}<br>IFSC {{ $bank['ifsc_code'] }}</p>
+                                                @endif
+                                                @if ($upi !== null || (!empty($bank['account_number']) && !empty($bank['ifsc_code'])))
                                                     <form method="post" action="{{ route('admin.withdrawals.resolve', $payout) }}" class="mb-3">
                                                         @csrf
                                                         <input type="hidden" name="decision" value="paid">
-                                                        <label for="reference-{{ $payout->id }}">Bank transfer UTR / reference</label>
+                                                        <label for="reference-{{ $payout->id }}">Transfer UTR / reference</label>
                                                         <input id="reference-{{ $payout->id }}" name="reference" class="form-control mb-2" required maxlength="100">
                                                         <button class="btn btn-success btn-sm">Mark Paid</button>
                                                     </form>
                                                 @else
-                                                    <p class="mt-2">Bank details are missing.</p>
+                                                    <p class="mt-2">Payout details are missing.</p>
                                                 @endif
                                                 <form method="post" action="{{ route('admin.withdrawals.resolve', $payout) }}">
                                                     @csrf
@@ -73,7 +79,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8">No withdrawal requests for this status.</td></tr>
+                                <tr><td colspan="9">No withdrawal requests for this status.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

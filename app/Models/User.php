@@ -60,6 +60,7 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $hidden = [
+        'withdrawal_upi_id',
         'password',
         'remember_token',
     ];
@@ -70,6 +71,7 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
+        'withdrawal_upi_id' => 'encrypted',
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];

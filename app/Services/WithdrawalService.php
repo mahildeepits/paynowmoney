@@ -50,6 +50,16 @@ class WithdrawalService
         ] : null;
     }
 
+    private function maskedUpi(?string $upi): ?string
+    {
+        if ($upi === null) {
+            return null;
+        }
+
+        [$address, $provider] = explode('@', $upi, 2);
+        return (strlen($address) > 2 ? substr($address, 0, 2) : '') . '•••@' . $provider;
+    }
+
     public function available(User $user, $balance = null): int
     {
         $balance ??= $user->walletIncomesByKey('totalIncome');
@@ -66,6 +76,7 @@ class WithdrawalService
             'withdrawable_balance' => $this->available($user, $balance),
             'has_pin' => (bool) $user->wallet_pin,
             'bank' => $this->maskedBank($this->bank($user)),
+            'upi' => $this->maskedUpi($user->withdrawal_upi_id),
             'history' => UserPayout::where('user_id', $user->id)->where('income_type', 'withdrawal')
                 ->latest('id')->get()->map(fn (UserPayout $payout) => $this->receipt($payout)),
         ];
@@ -76,7 +87,10 @@ class WithdrawalService
         return $payout->only([
             'id', 'amount', 'admin_charges', 'tds', 'net_amount', 'withdrawal_admin_rate',
             'withdrawal_tds_rate', 'status', 'transaction_id', 'rejection_reason', 'created_at',
-        ]);
+        ]) + [
+            'method' => $payout->withdrawal_upi_id !== null ? 'upi' : 'bank',
+            'upi' => $this->maskedUpi($payout->withdrawal_upi_id),
+        ];
     }
 
     private function breakdown(int $amount): array
@@ -99,7 +113,7 @@ class WithdrawalService
         ];
     }
 
-    private function checkEligibility(User $user, int $amount): array
+    private function checkEligibility(User $user, int $amount): void
     {
         if (!$user->is_paid) {
             $this->fail('Activate your account before requesting a withdrawal.');
@@ -116,23 +130,37 @@ class WithdrawalService
         if ($amount > $this->available($user)) {
             $this->fail('The amount exceeds your withdrawable balance.');
         }
-
-        return $this->bank($user) ?? $this->fail('Save a bank account before requesting a withdrawal.');
     }
 
-    public function quote(User $user, int $amount): array
+    private function destination(User $user, string $method): array
     {
-        $bank = $this->checkEligibility($user, $amount);
+        if ($method === 'upi') {
+            $upi = $user->withdrawal_upi_id ?? $this->fail('Save a UPI ID before requesting a UPI withdrawal.');
+            return ['bank' => null, 'upi_id' => $upi];
+        }
+
+        $bank = $this->bank($user) ?? $this->fail('Save a bank account before requesting a bank withdrawal.');
+        return ['bank' => $bank, 'upi_id' => null];
+    }
+
+    public function quote(User $user, int $amount, string $method = 'bank'): array
+    {
+        $this->checkEligibility($user, $amount);
+        $destination = $this->destination($user, $method);
         $breakdown = $this->breakdown($amount);
         $token = Crypt::encrypt([
             'user' => $user->id,
             'key' => (string) Str::uuid(),
             'expires' => now()->addMinutes(10)->timestamp,
-            'bank' => $bank,
             'breakdown' => $breakdown,
-        ]);
+        ] + $destination);
 
-        return $breakdown + ['bank' => $this->maskedBank($bank), 'quote' => $token];
+        return $breakdown + [
+            'method' => $method,
+            'bank' => $this->maskedBank($destination['bank']),
+            'upi' => $this->maskedUpi($destination['upi_id']),
+            'quote' => $token,
+        ];
     }
 
     public function submit(User $user, int $amount, string $pin, ?string $token): array
@@ -160,9 +188,12 @@ class WithdrawalService
                 }
             }
 
-            $bank = $this->checkEligibility($user, $amount);
+            $this->checkEligibility($user, $amount);
+            $method = isset($quote['upi_id']) ? 'upi' : 'bank';
+            $destination = $this->destination($user, $method);
             $breakdown = $this->breakdown($amount);
-            if ($quote && ($quote['expires'] < now()->timestamp || $quote['bank'] !== $bank || $quote['breakdown'] !== $breakdown)) {
+            if ($quote && ($quote['expires'] < now()->timestamp || $quote['bank'] !== $destination['bank']
+                || ($quote['upi_id'] ?? null) !== $destination['upi_id'] || $quote['breakdown'] !== $breakdown)) {
                 $this->fail('The withdrawal preview changed or expired. Review a new preview.');
             }
 
@@ -181,7 +212,8 @@ class WithdrawalService
                 'is_requested' => now(),
                 'withdrawal_transaction_id' => $transaction->id,
                 'withdrawal_request_key' => $quote['key'] ?? null,
-                'withdrawal_bank' => $bank,
+                'withdrawal_bank' => $destination['bank'],
+                'withdrawal_upi_id' => $destination['upi_id'],
             ]);
             WalletTransaction::create([
                 'user_id' => $user->member_id,
@@ -228,8 +260,8 @@ class WithdrawalService
             if ($debits->count() !== 1 || (int) $debits->first()->amount !== (int) $payout->amount) {
                 $this->fail('The linked wallet debit could not be identified. Reconcile this request before processing.');
             }
-            if ($reference !== null && !($payout->withdrawal_bank ?? $this->bank($user))) {
-                $this->fail('There is no bank account on file for this withdrawal.');
+            if ($reference !== null && $payout->withdrawal_upi_id === null && !($payout->withdrawal_bank ?? $this->bank($user))) {
+                $this->fail('There is no payout destination on file for this withdrawal.');
             }
 
             $paid = $reference !== null;

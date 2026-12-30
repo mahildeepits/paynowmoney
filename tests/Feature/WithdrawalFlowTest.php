@@ -36,6 +36,7 @@ class WithdrawalFlowTest extends TestCase
             '2026_01_12_133322_create_transactions_table',
             '2026_09_18_183447_create_payment_requests_table',
             '2026_12_29_160000_link_withdrawal_payouts_to_transactions',
+            '2026_12_29_160002_add_upi_to_withdrawals',
         ] as $migration) {
             (require database_path("migrations/{$migration}.php"))->up();
         }
@@ -192,6 +193,58 @@ class WithdrawalFlowTest extends TestCase
         $this->assertDatabaseHas('user_payouts', [
             'id' => $payout->id, 'withdrawal_transaction_id' => $transaction, 'status' => 'rejected',
         ]);
+    }
+
+    public function test_member_can_save_both_destinations_and_use_upi_without_a_bank(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $this->post(route('admin.withdrawal.charges'), ['admin' => 5, 'tds' => 0])->assertSessionHasNoErrors();
+        $this->member->update(['wallet_pin' => Hash::make('0123')]);
+        Sanctum::actingAs($this->member);
+
+        $this->postJson('/api/withdrawal/upi', ['upi_id' => 'invalid'])->assertUnprocessable();
+        $this->postJson('/api/withdrawal/upi', ['upi_id' => 'member.qa@testupi'])->assertOk();
+        $this->postJson('/api/withdrawal/upi', ['upi_id' => 'different@testupi'])->assertUnprocessable();
+        $this->member->refresh();
+        $this->getJson('/api/wallet')->assertJsonPath('data.withdrawal.upi', 'me•••@testupi')
+            ->assertJsonPath('data.withdrawal.bank', null);
+
+        $this->postJson('/api/withdrawal/quote', ['amount' => 2000, 'method' => 'bank'])->assertUnprocessable();
+        $quote = $this->postJson('/api/withdrawal/quote', ['amount' => 2000, 'method' => 'upi'])->assertOk()
+            ->assertJsonPath('data.method', 'upi')->assertJsonPath('data.upi', 'me•••@testupi')
+            ->assertJsonPath('data.bank', null)->assertDontSee('member.qa@testupi')->json('data.quote');
+        $id = $this->postJson('/api/withdrawal/request', [
+            'amount' => 2000, 'withdrawal_pin' => '0123', 'quote' => $quote,
+        ])->assertOk()->assertJsonPath('data.method', 'upi')->json('data.id');
+
+        $this->postJson('/api/withdrawal/bank', [
+            'bank_name' => 'Test Bank', 'account_holder_name' => 'Test Member',
+            'account_number' => '001234567890', 'ifsc_code' => 'TEST0123456',
+        ])->assertOk();
+        $this->getJson('/api/wallet')->assertJsonPath('data.withdrawal.upi', 'me•••@testupi')
+            ->assertJsonPath('data.withdrawal.bank.last_four', '7890')
+            ->assertJsonPath('data.withdrawal.history.0.method', 'upi');
+        $payout = UserPayout::findOrFail($id);
+        $this->assertSame('member.qa@testupi', $payout->withdrawal_upi_id);
+        $this->assertNull($payout->withdrawal_bank);
+        $this->assertNotSame('member.qa@testupi', $payout->getRawOriginal('withdrawal_upi_id'));
+
+        $this->actingAs($this->admin, 'admin');
+        $this->get(route('admin.requested.payouts'))->assertOk()
+            ->assertSee('member.qa@testupi')->assertDontSee('001234567890');
+        $this->post(route('admin.withdrawals.resolve', $id), [
+            'decision' => 'paid', 'reference' => 'UPI-TEST-1',
+        ])->assertSessionHasNoErrors();
+
+        Sanctum::actingAs($this->member);
+        $this->getJson('/api/wallet')->assertJsonPath('data.withdrawal.history.0.status', 'paid')
+            ->assertJsonPath('data.withdrawal.history.0.method', 'upi');
+        $bankQuote = $this->postJson('/api/withdrawal/quote', ['amount' => 2000, 'method' => 'bank'])->assertOk()
+            ->assertJsonPath('data.bank.last_four', '7890')->json('data.quote');
+        $bankId = $this->postJson('/api/withdrawal/request', [
+            'amount' => 2000, 'withdrawal_pin' => '0123', 'quote' => $bankQuote,
+        ])->assertOk()->assertJsonPath('data.method', 'bank')->json('data.id');
+        $this->assertNull(UserPayout::findOrFail($bankId)->withdrawal_upi_id);
     }
 
     private function user(string $memberId, ?string $sponsor = null): User

@@ -243,9 +243,13 @@ class AccountController extends Controller
         $data = $request->validate([
             'amount' => 'required|integer|min:' . \App\Services\WithdrawalService::MINIMUM
                 . '|max:' . \App\Services\WithdrawalService::MAXIMUM,
+            'method' => 'sometimes|required|in:bank,upi',
         ]);
 
-        return response()->json(['status' => true, 'data' => $withdrawals->quote($request->user(), (int) $data['amount'])]);
+        return response()->json([
+            'status' => true,
+            'data' => $withdrawals->quote($request->user(), (int) $data['amount'], $data['method'] ?? 'bank'),
+        ]);
     }
 
     public function setWithdrawalPin(Request $request, \App\Services\TransactionsService $transactions)
@@ -273,5 +277,23 @@ class AccountController extends Controller
         });
 
         return response()->json(['status' => true, 'message' => 'Bank account saved']);
+    }
+
+    public function saveWithdrawalUpi(Request $request)
+    {
+        $data = $request->validate([
+            'upi_id' => ['required', 'string', 'max:255', 'regex:/\A[A-Za-z0-9._-]+@[A-Za-z0-9][A-Za-z0-9.-]*\z/'],
+        ]);
+
+        \DB::transaction(function () use ($request, $data) {
+            $user = \App\Models\User::lockForUpdate()->findOrFail($request->user()->id);
+            if ($user->withdrawal_upi_id !== null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['upi_id' => 'A UPI ID is already saved.']);
+            }
+            $user->withdrawal_upi_id = $data['upi_id'];
+            $user->save();
+        });
+
+        return response()->json(['status' => true, 'message' => 'UPI ID saved']);
     }
 }

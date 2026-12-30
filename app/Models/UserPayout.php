@@ -25,6 +25,7 @@ class UserPayout extends Model
         'withdrawal_admin_rate',
         'withdrawal_tds_rate',
         'withdrawal_bank',
+        'withdrawal_upi_id',
         'rejection_reason',
     ];
 
@@ -34,10 +35,11 @@ class UserPayout extends Model
         'admin_charges' => 'integer',
         'net_amount' => 'integer',
         'withdrawal_bank' => 'encrypted:array',
+        'withdrawal_upi_id' => 'encrypted',
     ];
 
     protected $appends = ['income_name'];
-    protected $hidden = ['withdrawal_bank', 'withdrawal_request_key', 'withdrawal_bank_reference'];
+    protected $hidden = ['withdrawal_bank', 'withdrawal_upi_id', 'withdrawal_request_key', 'withdrawal_bank_reference'];
 
     public function user(){
         return $this->belongsTo(User::class,'user_id','id');
