@@ -4,9 +4,7 @@
 $route = 'wallet.withdrawl';
 $method = 'post';
 $user = authUser('member');
-$adminCharge = \App\Models\AdminCharge::first();
-$transaction_fees_percentage = ($adminCharge->admin_charges ?? 5) / 100;
-$walletBalance = authUser()->walletIncomesByKey();
+$walletBalance = $withdrawals->available($user);
 @endphp
 
 <div class="page-content">
@@ -79,7 +77,6 @@ $walletBalance = authUser()->walletIncomesByKey();
 
                         <form action="{{ route($route) }}" id="withdrawal-form" method="post">
                             @csrf
-                            <input type="hidden" name="transaction_fees_percentage" id="transaction_fees_percentage" value="{{ $transaction_fees_percentage }}" />
                             <input type="hidden" name="withdrawal_pin" id="withdrawal_pin" value="" />
                             
                             <fieldset @if(!authUser()->wallet_pin || $user->is_paid == 0) disabled @endif>
@@ -96,8 +93,12 @@ $walletBalance = authUser()->walletIncomesByKey();
                                     
                                     <div class="col-12 mt-4">
                                         <div class="d-flex justify-content-between mb-2">
-                                            <span class="text-muted">Service Charges ({{ $transaction_fees_percentage * 100 }}%)</span>
+                                            <span class="text-muted">Admin Charge ({{ $rates['admin'] }}%)</span>
                                             <span class="fw-bold" id="transaction_fee_display">₹0</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="text-muted">TDS ({{ $rates['tds'] }}%)</span>
+                                            <span class="fw-bold" id="tds_display">₹0</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-3">
                                             <span class="text-dark fw-bold">Net Payable Amount</span>
@@ -122,7 +123,6 @@ $walletBalance = authUser()->walletIncomesByKey();
                             <ul class="mb-0 font-13 ps-3 text-dark">
                                 <li class="mb-1">Minimum withdrawal amount is <b>₹1000</b>.</li>
                                 <!-- <li class="mb-1">Maximum withdrawal amount per request is <b>₹1000</b>.</li> -->
-                                <li class="mb-1">Standard service charges of <b>{{ $transaction_fees_percentage * 100 }}%</b> will apply.</li>
                                 <li>Funds will be credited to your linked bank account within 24-48 hours.</li>
                             </ul>
                         </div>
@@ -175,12 +175,13 @@ $walletBalance = authUser()->walletIncomesByKey();
 <script>
     $(document).on('keyup change','#amount',function(){
         let amount = parseInt($(this).val()) || 0;
-        let percentage = parseFloat($('#transaction_fees_percentage').val()) || 0.05;
-        let transaction_fee = Math.round(amount * percentage);
-        let total_amount = Math.round(amount - transaction_fee);
+        let transaction_fee = Math.round(amount * @json($rates['admin']) / 100);
+        let tds = Math.round(amount * @json($rates['tds']) / 100);
+        let total_amount = amount - transaction_fee - tds;
         
         $('.transaction_fee').val(transaction_fee);
         $('#transaction_fee_display').text('₹' + transaction_fee);
+        $('#tds_display').text('₹' + tds);
         
         $('.total_amount').val(total_amount);
         $('#total_amount_display').text('₹' + total_amount);

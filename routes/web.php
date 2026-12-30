@@ -154,6 +154,7 @@ Route::group(['prefix'=>'admin'], function (){
         Route::get('logout',[AuthControllerAlias::class,'logout'])->name('admin.logout');
 
         Route::match(['get','post'],'website/settings',[SettingsController::class,'index'])->name('website.settings');
+        Route::post('website/settings/withdrawal-charges', [SettingsController::class, 'saveWithdrawalCharges'])->name('admin.withdrawal.charges');
 
         Route::match(['get','post'],'change/password',[AuthControllerAlias::class,'changePassword'])->name('change.password');
 
@@ -180,6 +181,7 @@ Route::group(['prefix'=>'admin'], function (){
         // userPayouts
         Route::get('all/payouts',[UserPayoutController::class,'allPayouts'])->name('admin.all.payouts');
         Route::get('requested/payouts',[UserPayoutController::class,'requestedPayouts'])->name('admin.requested.payouts');
+        Route::post('withdrawals/{payout}/resolve', [UserPayoutController::class, 'resolveWithdrawal'])->name('admin.withdrawals.resolve');
         Route::get('pay/{id}/view',[UserPayoutController::class,'payPayoutsView'])->name('admin.pay.view');
         Route::post('pay/{id}/payouts',[UserPayoutController::class,'payPayouts'])->name('admin.pay.payouts');
         Route::get('reject/{id}/payouts',[UserPayoutController::class,'rejectPayout'])->name('admin.reject.payout');

@@ -95,6 +95,11 @@
                     <i class="menu-icon fa fa-rupee"></i><span>EMI Payments</span>
                 </a>
             </li>
+            <li>
+                <a href="{{ route('admin.requested.payouts') }}">
+                    <i class="menu-icon fa fa-bank"></i><span>Withdrawal Requests</span>
+                </a>
+            </li>
             
             <li>
                 <a href="{{ route('admin.referral-settings.index') }}">

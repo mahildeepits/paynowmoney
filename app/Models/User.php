@@ -37,6 +37,7 @@ class User extends Authenticatable
         'is_blocked',
         'is_paid',
         'remember_token',
+        'wallet_pin',
         'left_child_id',
         'right_child_id',
         'user_icon',

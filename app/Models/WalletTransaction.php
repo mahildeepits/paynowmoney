@@ -76,6 +76,9 @@ class WalletTransaction extends Model
         $keyword = $this->attributes['keyword'] ?? null;
 
         if ($keyword == 'withdrawal') {
+            if (isset($this->attributes['tds'], $this->attributes['admin_charges'], $this->attributes['net_amount'])) {
+                return;
+            }
             $adminCharge = AdminCharge::first();
             $tds = round(($value * ($adminCharge->tds_charges ?? 0)) / 100);
             $admin_charges = round(($value * ($adminCharge->admin_charges ?? 0)) / 100);

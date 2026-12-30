@@ -237,4 +237,41 @@ class AccountController extends Controller
     {
         return (new \App\Services\TransactionsService)->addTransaction($request);
     }
+
+    public function withdrawalQuote(Request $request, \App\Services\WithdrawalService $withdrawals)
+    {
+        $data = $request->validate([
+            'amount' => 'required|integer|min:' . \App\Services\WithdrawalService::MINIMUM
+                . '|max:' . \App\Services\WithdrawalService::MAXIMUM,
+        ]);
+
+        return response()->json(['status' => true, 'data' => $withdrawals->quote($request->user(), (int) $data['amount'])]);
+    }
+
+    public function setWithdrawalPin(Request $request, \App\Services\TransactionsService $transactions)
+    {
+        return $transactions->setTransactionPin($request);
+    }
+
+    public function saveWithdrawalBank(Request $request, \App\Services\WithdrawalService $withdrawals)
+    {
+        $data = $request->validate([
+            'bank_name' => 'required|string|max:100',
+            'account_holder_name' => 'required|string|max:100',
+            'account_number' => 'required|digits_between:6,34',
+            'ifsc_code' => ['required', 'regex:/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/'],
+        ]);
+        $data['ifsc_code'] = strtoupper($data['ifsc_code']);
+        \DB::transaction(function () use ($request, $withdrawals, $data) {
+            $user = \App\Models\User::lockForUpdate()->findOrFail($request->user()->id);
+            if ($withdrawals->bank($user)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'account_number' => 'A bank account is already saved.',
+                ]);
+            }
+            $user->bank_details()->updateOrCreate(['user_id' => $user->id], $data);
+        });
+
+        return response()->json(['status' => true, 'message' => 'Bank account saved']);
+    }
 }

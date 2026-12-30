@@ -40,7 +40,7 @@ class SettingsController extends Controller
 {
     public function index(Request $request){
         if($request->isMethod('post')){
-            foreach($request->except(['_token']) as $key => $value){
+            foreach($request->only(['email', 'mobile', 'whats_app_number', 'office_address']) as $key => $value){
                 $setting = Setting::where('key',$key)->firstOrNew();
                 $setting->key = $key;
                 $setting->value = $value;
@@ -56,7 +56,25 @@ class SettingsController extends Controller
         }
         $string = \Str::random(50);
         \Session::put('delete_record',$string);
-        return view('admin.settings.index',compact('settings','string'));
+        $withdrawalRates = app(\App\Services\WithdrawalService::class)->rates();
+        return view('admin.settings.index',compact('settings','string','withdrawalRates'));
+    }
+
+    public function saveWithdrawalCharges(Request $request)
+    {
+        $rates = $request->validate([
+            'admin' => ['required', 'numeric', 'min:0', 'lt:100', 'regex:/^\d{1,2}(\.\d{1,2})?$/'],
+            'tds' => ['required', 'numeric', 'min:0', 'lt:100', 'regex:/^\d{1,2}(\.\d{1,2})?$/'],
+        ]);
+        if ((int) round($rates['admin'] * 100) + (int) round($rates['tds'] * 100) >= 10000) {
+            return back()->withInput()->withErrors(['tds' => 'The combined rates must be below 100%.']);
+        }
+        Setting::updateOrCreate(['key' => \App\Services\WithdrawalService::SETTINGS_KEY], [
+            'value' => json_encode(array_map('floatval', $rates)),
+            'status' => 1,
+        ]);
+
+        return back()->with('success', 'Success|Withdrawal charges saved successfully!');
     }
 
     public function deleteRecords($code){

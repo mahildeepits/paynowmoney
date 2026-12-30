@@ -44,7 +44,7 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function wallet(Request $request)
+    public function wallet(Request $request, \App\Services\WithdrawalService $withdrawals)
     {
         $user = $request->user();
         
@@ -57,6 +57,7 @@ class DashboardController extends Controller
                                     'slug' => $item->slug,
                                     'created_at' => $item->created_at,
                                     'amount' => $item->amount,
+                                    'status' => $item->status,
                                 ];
                             })->toArray();
 
@@ -84,7 +85,8 @@ class DashboardController extends Controller
                 'total_balance' => $total_balance,
                 'available_balance' => $available_balance,
                 'locked_amount' => $locked_amount,
-                'history' => $history
+                'history' => $history,
+                'withdrawal' => $withdrawals->walletDetails($user, $available_balance),
             ]
         ]);
     }

@@ -19,6 +19,13 @@ class UserPayout extends Model
         'is_paid',
         'transaction_id',
         'status',
+        'withdrawal_transaction_id',
+        'withdrawal_request_key',
+        'withdrawal_bank_reference',
+        'withdrawal_admin_rate',
+        'withdrawal_tds_rate',
+        'withdrawal_bank',
+        'rejection_reason',
     ];
 
     protected $casts = [
@@ -26,9 +33,11 @@ class UserPayout extends Model
         'tds' => 'integer',
         'admin_charges' => 'integer',
         'net_amount' => 'integer',
+        'withdrawal_bank' => 'encrypted:array',
     ];
 
     protected $appends = ['income_name'];
+    protected $hidden = ['withdrawal_bank', 'withdrawal_request_key', 'withdrawal_bank_reference'];
 
     public function user(){
         return $this->belongsTo(User::class,'user_id','id');

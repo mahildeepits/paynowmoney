@@ -52,7 +52,10 @@ Route::group(['middleware' => 'auth:sanctum'], function() {
     Route::get('/dashboard', [\App\Http\Controllers\Api\DashboardController::class, 'dashboardSummary']);
     Route::get('/transactions', [\App\Http\Controllers\Api\DashboardController::class, 'transactions']);
     Route::get('/wallet', [\App\Http\Controllers\Api\DashboardController::class, 'wallet']);
-    Route::post('/withdrawal/request', [AccountController::class, 'requestWithdrawal']);
+    Route::post('/withdrawal/quote', [AccountController::class, 'withdrawalQuote']);
+    Route::post('/withdrawal/request', [AccountController::class, 'requestWithdrawal'])->middleware('throttle:10,1,withdrawal-request');
+    Route::post('/withdrawal/pin', [AccountController::class, 'setWithdrawalPin'])->middleware('throttle:5,1,withdrawal-pin');
+    Route::post('/withdrawal/bank', [AccountController::class, 'saveWithdrawalBank'])->middleware('throttle:5,1,withdrawal-bank');
     
     // Team & Level Tree
     Route::get('/team', [\App\Http\Controllers\Api\DashboardController::class, 'team']);

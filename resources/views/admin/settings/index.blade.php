@@ -37,6 +37,24 @@
                                     </div>
                                 {!! Form::close() !!}
                                 <div class="divider"></div>
+                                <h4>Withdrawal Charges</h4>
+                                <form action="{{ route('admin.withdrawal.charges') }}" method="post">
+                                    @csrf
+                                    <div class="row">
+                                        @foreach (['admin' => 'Admin Charge (%)', 'tds' => 'TDS (%)'] as $key => $label)
+                                            <div class="col-md-4 form-group">
+                                                <label for="withdrawal-{{ $key }}">{{ $label }}</label>
+                                                <input id="withdrawal-{{ $key }}" name="{{ $key }}" type="number" class="form-control"
+                                                    min="0" max="99.99" step="0.01" required value="{{ old($key, $withdrawalRates[$key]) }}">
+                                                @error($key)
+                                                    <div class="text-danger">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                    <button class="btn btn-primary" type="submit">Save Withdrawal Charges</button>
+                                </form>
+                                <div class="divider"></div>
                                 <div class="row">
                                     <div class="col-md-12">
                                         <a href="{{ route('delete-records',$string) }}" onclick="return confirm('Are you sure to delete all the data? This will not able to undo again.')" class="btn btn-danger btn-lg">Delete All Data</a>
