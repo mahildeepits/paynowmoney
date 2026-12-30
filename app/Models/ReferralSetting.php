@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 class ReferralSetting extends Model
 {
@@ -32,5 +33,17 @@ class ReferralSetting extends Model
         $configured = self::where('type', 'ACTIVATION')->orderBy('level')->pluck('percentage', 'level')->all();
 
         return $configured ?: self::DEFAULT_ACTIVATION_RATES;
+    }
+
+    public static function misRates(): array
+    {
+        $rates = self::where('type', 'MIS')->whereIn('level', self::MIS_LEVELS)
+            ->orderBy('level')->pluck('percentage', 'level')->all();
+
+        if (count($rates) !== count(self::MIS_LEVELS)) {
+            throw new RuntimeException('All six MIS referral rates must be configured.');
+        }
+
+        return $rates;
     }
 }

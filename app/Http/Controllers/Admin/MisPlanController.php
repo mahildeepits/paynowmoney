@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MisPlan;
-use App\Models\MisReferralSchedule;
+use App\Models\ReferralSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +22,7 @@ class MisPlanController extends Controller
     {
         return view('admin.mis_plans.form', [
             'plan' => new MisPlan(['monthly_rate' => '1.25', 'is_active' => false]),
-            'misRates' => MisReferralSchedule::ratesFor(today()),
+            'misRates' => ReferralSetting::misRates(),
         ]);
     }
 
@@ -35,7 +35,7 @@ class MisPlanController extends Controller
 
     public function edit(MisPlan $misPlan)
     {
-        return view('admin.mis_plans.form', ['plan' => $misPlan, 'misRates' => MisReferralSchedule::ratesFor(today())]);
+        return view('admin.mis_plans.form', ['plan' => $misPlan, 'misRates' => ReferralSetting::misRates()]);
     }
 
     public function update(Request $request, MisPlan $misPlan)

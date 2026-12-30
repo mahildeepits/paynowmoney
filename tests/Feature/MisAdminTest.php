@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\MisApplication;
 use App\Models\MisPlan;
-use App\Models\MisReferralSchedule;
 use App\Models\ReferralSetting;
 use App\Models\User;
 use App\Models\WalletTransaction;
@@ -35,6 +34,7 @@ class MisAdminTest extends TestCase
             '2026_12_30_120001_create_mis_applications',
             '2026_12_30_120002_create_mis_payouts',
             '2026_12_30_120003_create_mis_closures_and_repayments',
+            '2026_12_31_000000_use_current_mis_referral_rates',
         ] as $migration) {
             (require database_path("migrations/{$migration}.php"))->up();
         }
@@ -92,32 +92,50 @@ class MisAdminTest extends TestCase
     public function test_mis_referral_rates_are_seeded_and_manageable_as_six_levels(): void
     {
         $rates = [1 => 9, 2 => 2.5, 3 => 1.5, 4 => 1, 5 => 0.5, 6 => 0.5];
-        $this->assertEquals($rates, MisReferralSchedule::ratesFor(today()));
+        $this->assertEquals($rates, ReferralSetting::misRates());
         ReferralSetting::create(['type' => 'FD', 'level' => 1, 'percentage' => 3]);
         $url = route('admin.referral-settings.mis.update');
         $index = route('admin.referral-settings.index');
-        $effectiveOn = today()->addDay();
-        $form = ['mis_effective_on' => $effectiveOn->toDateString(), 'mis_percentages' => $rates];
+        $form = ['mis_percentages' => $rates];
 
         $this->put($url, $form)->assertRedirect(route('admin.login'));
         $this->actingAs($this->createAdmin(), 'admin')->get($index)
-            ->assertOk()->assertSee('MIS referral income')->assertSee('mis_percentages[6]');
+            ->assertOk()->assertSee('MIS referral income')->assertSee('mis_percentages[6]')->assertDontSee('mis_effective_on');
         $this->putJson($url, array_replace($form, ['mis_percentages' => $rates + [7 => 1]]))
             ->assertUnprocessable()->assertJsonValidationErrors('mis_percentages');
         $this->putJson($url, array_replace($form, ['mis_percentages' => array_replace($rates, [1 => 101])]))
             ->assertUnprocessable()->assertJsonValidationErrors('mis_percentages.1');
-        $this->putJson($url, array_replace($form, ['mis_effective_on' => today()->toDateString()]))
-            ->assertUnprocessable()->assertJsonValidationErrors('mis_effective_on');
-
         $updatedRates = array_replace($rates, [1 => 8.25, 4 => 0]);
         $this->put($url, array_replace($form, ['mis_percentages' => $updatedRates]))
             ->assertRedirect($index . '#mis-referral-settings')->assertSessionHasNoErrors();
         $rate = ReferralSetting::where('type', 'MIS')->where('level', 1)->firstOrFail();
         $this->delete(route('admin.referral-settings.destroy', $rate))->assertSessionHas('error');
-        $this->assertEquals($rates, MisReferralSchedule::ratesFor(today()));
-        $this->assertEquals($updatedRates, MisReferralSchedule::ratesFor($effectiveOn));
+        $this->assertEquals($updatedRates, ReferralSetting::misRates());
+        $this->assertDatabaseCount('mis_referral_schedules', 0);
         $this->assertDatabaseCount('referral_settings', 7);
         $this->assertDatabaseHas('referral_settings', ['type' => 'FD', 'level' => 1, 'percentage' => 3]);
+    }
+
+    public function test_cleanup_keeps_the_current_rates_and_deletes_old_and_future_schedules(): void
+    {
+        $this->travelTo(now()->setDate(2027, 1, 15));
+        $defaults = ReferralSetting::misRates();
+        $expected = array_replace($defaults, [1 => 8.25, 4 => 0]);
+        foreach ([
+            '1970-01-01' => $defaults,
+            '2027-01-01' => $expected,
+            '2027-02-01' => array_replace($defaults, [1 => 10]),
+        ] as $effectiveOn => $rates) {
+            DB::table('mis_referral_schedules')->insert([
+                'effective_on' => $effectiveOn,
+                'percentages' => json_encode($rates, JSON_THROW_ON_ERROR),
+            ]);
+        }
+
+        $migration = require database_path('migrations/2026_12_31_000000_use_current_mis_referral_rates.php');
+        $migration->up();
+        $this->assertEquals($expected, ReferralSetting::misRates());
+        $this->assertDatabaseCount('mis_referral_schedules', 0);
     }
 
     public function test_member_application_keeps_quoted_terms_and_admin_can_approve_it_once(): void
@@ -253,9 +271,19 @@ class MisAdminTest extends TestCase
         $this->getJson($history)->assertNotFound();
         $this->getJson('/api/transactions')->assertOk()->assertJsonPath('data.0.slug', 'MIS Level 1 Income')
             ->assertJsonPath('data.0.amount', 112);
+
+        $this->actingAs($admin, 'admin')->put(route('admin.referral-settings.mis.update'), [
+            'mis_percentages' => array_replace(ReferralSetting::misRates(), [1 => 8]),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->travelTo(now()->setDate(2027, 3, 31));
+        $this->artisan('mis:pay-income')->expectsOutput('MIS payout periods credited: 1.')->assertSuccessful();
+        $this->assertEquals(212, $sponsors[1]->walletIncomesByKey());
+        $this->assertDatabaseHas('mis_payout_credits', [
+            'mis_payout_id' => $payout->id, 'level' => 1, 'percentage' => 9, 'amount' => 112,
+        ]);
     }
 
-    public function test_catch_up_uses_due_date_rates_and_stops_after_the_last_period(): void
+    public function test_catch_up_uses_current_rates_and_stops_after_the_last_period(): void
     {
         $this->travelTo(now()->setDate(2027, 1, 31)->setTime(10, 0));
         $third = $this->createMember('third');
@@ -269,7 +297,6 @@ class MisAdminTest extends TestCase
         $application = $this->approveDeposit($member, $admin, $plan);
 
         $this->put(route('admin.referral-settings.mis.update'), [
-            'mis_effective_on' => '2027-03-01',
             'mis_percentages' => [1 => 8, 2 => 2.5, 3 => 1.5, 4 => 1, 5 => 0.5, 6 => 0.5],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -278,7 +305,7 @@ class MisAdminTest extends TestCase
         $this->artisan('mis:pay-income')->expectsOutput('MIS payout periods credited: 0.')->assertSuccessful();
         $this->assertNull($application->fresh()->next_payout_date);
         $this->assertEquals(2500, $member->walletIncomesByKey());
-        $this->assertEquals(212, $direct->walletIncomesByKey());
+        $this->assertEquals(200, $direct->walletIncomesByKey());
         $this->assertEquals(0, $second->walletIncomesByKey());
         $this->assertEquals(36, $third->walletIncomesByKey());
         $payouts = $application->payouts()->orderBy('period')->get();

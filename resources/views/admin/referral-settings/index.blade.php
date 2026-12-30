@@ -39,21 +39,7 @@
         <div class="card mt-3" id="mis-referral-settings">
             <div class="card-body">
                 <h2 class="h5">MIS referral income</h2>
-                <p>Commissions use the rates in effect on the scheduled payout date and round down to whole rupees. Set a rate to 0% to disable that level.</p>
-                <p>Current rates by level · {{ implode('% · ', $misRates) }}%</p>
-                @if ($misSchedules->isNotEmpty())
-                    <table class="table table-sm">
-                        <thead><tr><th>Effective from</th><th>Scheduled rates by level</th></tr></thead>
-                        <tbody>
-                            @foreach ($misSchedules as $schedule)
-                                <tr>
-                                    <td>{{ $schedule->effective_on->format('d M Y') }}</td>
-                                    <td>{{ implode('% · ', $schedule->percentages) }}%</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @endif
+                <p>Save changes before the next payout run. New commissions round down to whole rupees. Set a rate to 0% to disable that level. Posted commissions keep the rates used when they were paid.</p>
                 @error('mis_percentages')
                     <p class="text-danger" role="alert">{{ $message }}</p>
                 @enderror
@@ -75,16 +61,8 @@
                                 @enderror
                             </div>
                         @endforeach
-                        <div class="form-group col-sm-6 col-lg-4">
-                            <label for="mis-effective-on">Effective from</label>
-                            <input type="date" id="mis-effective-on" name="mis_effective_on"
-                                class="form-control @error('mis_effective_on') is-invalid @enderror"
-                                min="{{ today()->addDay()->toDateString() }}" required
-                                value="{{ old('mis_effective_on', today()->addDay()->toDateString()) }}">
-                            @error('mis_effective_on')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Schedule MIS percentages</button>
+                    <button type="submit" class="btn btn-primary">Save MIS percentages</button>
                 </form>
             </div>
         </div>

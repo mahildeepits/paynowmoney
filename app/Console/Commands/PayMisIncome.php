@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\MisApplication;
+use App\Models\ReferralSetting;
 use App\Services\MisClosureService;
 use App\Services\MisPayoutService;
 use Illuminate\Console\Command;
@@ -17,6 +18,7 @@ class PayMisIncome extends Command
     public function handle(MisPayoutService $payouts, MisClosureService $closures): int
     {
         $today = today()->toImmutable();
+        $rates = ReferralSetting::misRates();
         $paid = 0;
         $queued = 0;
         $failed = 0;
@@ -26,7 +28,7 @@ class PayMisIncome extends Command
 
         foreach ($applications->select('id')->lazyById() as $application) {
             try {
-                while ($payouts->payNextDue($application->id, $today)) {
+                while ($payouts->payNextDue($application->id, $today, $rates)) {
                     $paid++;
                 }
             } catch (Throwable $exception) {

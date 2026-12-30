@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Helpers\RewardHelper;
 use App\Models\MisApplication;
 use App\Models\MisPayout;
-use App\Models\MisReferralSchedule;
 use App\Models\ReferralSetting;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -14,9 +13,9 @@ use RuntimeException;
 
 class MisPayoutService
 {
-    public function payNextDue(int $applicationId, CarbonInterface $through): bool
+    public function payNextDue(int $applicationId, CarbonInterface $through, array $rates): bool
     {
-        return DB::transaction(function () use ($applicationId, $through) {
+        return DB::transaction(function () use ($applicationId, $through, $rates) {
             $application = MisApplication::lockForUpdate()->findOrFail($applicationId);
             $dueDate = $application->next_payout_date;
             if ($application->status !== 'active' || !$dueDate || $dueDate->toDateString() > $through->toDateString()) {
@@ -48,7 +47,7 @@ class MisPayoutService
                 'wallet_transaction_id' => $walletCredit->id,
             ]);
 
-            $this->paySponsors($payout, $member, MisReferralSchedule::ratesFor($dueDate), $reference);
+            $this->paySponsors($payout, $member, $rates, $reference);
 
             $application->update([
                 'next_payout_date' => $period < $application->duration_months
